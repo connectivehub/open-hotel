@@ -1,6 +1,8 @@
 import { SocketClient } from './SocketClient'
 export { SocketClient }
 export type { ServerUser, RoomStatePayload, JoinResponse } from './SocketClient'
+export { auth, AuthService } from './http'
+export type { TokenResponse, ExchangeResponse } from './http'
 
 /**
  * A very small pub/sub. The navigator (`all-rooms.vue`) uses it to ask the game

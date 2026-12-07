@@ -130,6 +130,11 @@ export class SocketClient {
     else this.socket.removeAllListeners(event)
   }
 
+  /** Fire-and-forget event to the server (e.g. `user:speak`). */
+  emit(event: string, ...args: any[]) {
+    this.requiredSocket().emit(event, ...args)
+  }
+
   disconnect() {
     if (this.socket) {
       this.socket.disconnect()
