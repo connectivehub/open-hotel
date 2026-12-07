@@ -2,7 +2,7 @@ import { Container } from 'pixi.js'
 import { Provider } from 'injets'
 import { Matrix } from '../../engine/lib/util/Matrix'
 import { RoomImager } from '../imager/room.imager'
-import { IsoPointObject } from '../../engine/lib/IsoPoint'
+import { IsoPoint, IsoPointObject } from '../../engine/lib/IsoPoint'
 import { RoomModel } from './types/room.model'
 import { AvatarImager } from '../imager/avatar/human-imager'
 import { RoomUser } from './users/RoomUser'
@@ -19,6 +19,38 @@ export class RoomEngine {
   public floorRenderer: FloorRenderer
   public wallRenderer: WallRenderer
   private users = new Map<string, RoomUser>()
+
+  getUser(userId: string): RoomUser | undefined {
+    return this.users.get(userId)
+  }
+
+  /** Add a remote avatar that joined after the room was initialised. */
+  addUser(userId: string, model: IUserModel): Promise<RoomUser> {
+    if (this.users.has(userId)) return Promise.resolve(this.users.get(userId)!)
+    const roomUser = new RoomUser(model, this)
+    this.users.set(userId, roomUser)
+    return this.addUserSprite(roomUser).then(() => roomUser)
+  }
+
+  /** Remove an avatar that left the room / disconnected. */
+  removeUser(userId: string) {
+    const roomUser = this.users.get(userId)
+    if (!roomUser) return
+    roomUser.destroy()
+    if (roomUser.container && this.container) {
+      this.container.removeChild(roomUser.container)
+    }
+    this.users.delete(userId)
+  }
+
+  /** Reposition an avatar (used when the server reports a walk step). */
+  setUserPosition(userId: string, x: number, y: number, z = 8) {
+    const roomUser = this.users.get(userId)
+    if (!roomUser) return
+    const p = new IsoPoint()
+    p.set(x, y, z)
+    roomUser.setPosition(p)
+  }
 
   constructor(
     public readonly appProvider: ApplicationProvider,
@@ -39,6 +71,7 @@ export class RoomEngine {
 
   destroy () {
     this.container.removeChild()
+    this.users.forEach((u) => u.destroy())
     this.users.clear()
   }
 

@@ -1,94 +1,96 @@
 <template>
   <div style="flex: 1;">
-    <px-scrollview>
-      <ul class="room-list">
-        <li class="room-list-category">
-          <div class="room-list-header">Popular Rooms</div>
-          <ul class="room-list">
-            <li
-              v-for="(room, i) in popularRooms"
-              :key="i"
-              class="room-list-item"
-              @click="selectRoom(room)"
-            >
-              <div class="count-users text-center">{{ room.usersCount }}</div>
-              <p class="room-list-item-title">
-                {{ room.name }}
-              </p>
-            </li>
-          </ul>
-        </li>
-        <li class="room-list-category">
-          <div class="room-list-header">Batendo um papo</div>
-          <ul class="room-list">
-            <li v-for="i in 10" :key="i" class="room-list-item">
-              <div class="count-users">123</div>
-              <p class="room-list-item-title">Room {{ i }}</p>
-            </li>
-          </ul>
-        </li>
-        <li class="room-list-category">
-          <div class="room-list-header">Jogos e eventos</div>
-          <ul class="room-list">
-            <li v-for="i in 10" :key="i" class="room-list-item">
-              <div class="count-users">123</div>
-              <p class="room-list-item-title">Room {{ i }}</p>
-            </li>
-          </ul>
-        </li>
-        <li class="room-list-category">
-          <div class="room-list-header">Festas</div>
-          <ul class="room-list">
-            <li v-for="i in 20" :key="i" class="room-list-item">
-              <div class="count-users">123</div>
-              <p class="room-list-item-title">Room {{ i }}</p>
-            </li>
-          </ul>
-        </li>
-      </ul>
-    </px-scrollview>
+    <div v-if="error" class="room-error">{{ error }}</div>
+
+    <div v-else-if="!token" class="room-hint">
+      Log in to see the room list.
+    </div>
+
+    <div v-else>
+      <px-scrollview>
+        <ul class="room-list">
+          <li class="room-list-category">
+            <div class="room-list-header">Rooms</div>
+            <ul class="room-list">
+              <li
+                v-for="room in rooms"
+                :key="room._key"
+                class="room-list-item"
+                @click="selectRoom(room)"
+              >
+                <div class="count-users text-center">{{ room.users_now }}</div>
+                <p class="room-list-item-title">
+                  {{ room.caption }}
+                </p>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </px-scrollview>
+    </div>
   </div>
 </template>
 
 <script>
-import { RoomProvider } from '../../game/room/room.provider'
-import demoRooms from '../../../schema/demo/room-list'
-import { Matrix } from '../../engine/lib/util/Matrix'
+import { auth } from '../../engine/network/http'
+import { client, roomChange } from '../../engine/network'
+
+const EMULATOR_URL = process.env.EMULATOR_URL || 'http://localhost:3000'
 
 export default {
-  data () {
+  data() {
     return {
-      popularRooms: demoRooms.popular
+      rooms: [],
+      loading: false,
+      error: null,
+      token: auth.getToken(),
     }
   },
+  async created() {
+    await this.fetchRooms()
+  },
   methods: {
-    async selectRoom (room) {
-      /**
-       * @type {RoomProvider}
-       */
-      const roomProvider = await this.$injets.get(RoomProvider)
-      await roomProvider.create({
-        roomUserDictionary: {
-          abc: {
-            id: '1',
-            name: 'user_1',
-            look: 'hd-180-1.hr-110-61.ch-210-66.lg-280-110.sh-305-62',
-            action: 'std',
-            direction: 2,
-            head_direction: 2,
-            x: 64,
-            y: 32,
-            z: 8
-          },
-        },
-        heightmap: Matrix.fromLegacyString(room.heightmap)
-      })
-    }
-  }
+    async fetchRooms() {
+      this.loading = true
+      this.error = null
+      try {
+        const token = auth.getToken()
+        if (!token) {
+          this.error = 'Log in to see the room list.'
+          return
+        }
+        const res = await fetch(`${EMULATOR_URL}/rooms`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            this.error =
+              'GET /rooms rejected the token (401). The emulator OAuth guard '
+              + 'fix (WP-A) is not landed yet; wire the real token once it is.'
+          } else {
+            this.error = `GET /rooms failed (${res.status})`
+          }
+          return
+        }
+        this.rooms = await res.json()
+      } catch (err) {
+        this.error = err && err.message ? err.message : String(err)
+        console.error('[navigator] fetch rooms failed', err)
+      } finally {
+        this.loading = false
+      }
+    },
+    selectRoom(room) {
+      // Remember the choice and ask the game view to re-join that room.
+      sessionStorage.setItem('open-hotel:room', room._key)
+      roomChange.emit(room._key)
+      console.log('[navigator] selected room', room.caption, '(', room._key, ')')
+    },
+  },
 }
 </script>
 
-<style lang="stylus">
+<style lang="stylus" scoped>
 .room-list {
   margin-right: 0.25em;
 
@@ -118,21 +120,24 @@ export default {
 
     &:nth-child(2n+1) {
       background-color: #D5EDFF;
-      &:hover {
-        background-color: #C5DDEF;
-      }
     }
   }
+}
 
-  .count-users {
-    flex: 0 auto;
-    padding: 0.128em 0.809em;
-    border-radius: 4px;
-    background: #5FAB5E;
-    color: #FFF;
-    font-weight: bold;
-    margin-right: 0.5em;
-    width: 43.42px;
-  }
+.room-error {
+  padding: 1em;
+  color: #c00;
+  font-size: 13px;
+  background: #fdecec;
+  border: 1px solid #c00;
+  border-radius: 4px;
+  margin: 0.5em;
+}
+
+.room-hint {
+  padding: 1.5em;
+  color: #666;
+  text-align: center;
+  font-size: 14px;
 }
 </style>

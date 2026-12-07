@@ -15,6 +15,9 @@ export class RoomProvider {
     private readonly appProvider: ApplicationProvider,
   ) {}
 
+  /** The RoomEngine created by the most recent {@link create} call. */
+  public currentEngine: RoomEngine | null = null
+
   private currentRoomContainer: Container
 
   private removeCurrentRoom () {
@@ -28,6 +31,7 @@ export class RoomProvider {
     this.removeCurrentRoom()
     const roomEngine = this.gameModule.get<RoomEngine>(RoomEngine)
     await roomEngine.init(roomModel)
+    this.currentEngine = roomEngine
     this.currentRoomContainer = roomEngine.container
 
     this.appProvider.camera.addChild(roomEngine.container)

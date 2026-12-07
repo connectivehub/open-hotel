@@ -15,6 +15,7 @@
 
       <template v-if="loaded">
         <oh-notifications class="notifications" />
+        <oh-chat class="chat-overlay" />
 
         <px-window v-bind.sync="window.browser">
           <oh-browser />

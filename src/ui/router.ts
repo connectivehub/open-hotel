@@ -7,6 +7,11 @@ export const router = new VueRouter({
   mode: 'abstract',
   routes: [
     {
+      path: '/login',
+      name: 'login',
+      component: () => import('./views/login.vue'),
+    },
+    {
       path: '/splash',
       name: 'splash',
       component: () => import('./views/splash/splash.vue'),
@@ -27,4 +32,6 @@ export const router = new VueRouter({
   ],
 })
 
-router.replace('/game');
+// The hotel now starts at the login view. After a successful sign in the login
+// view routes to /splash (asset preload) and then to /game.
+router.replace('/login')
